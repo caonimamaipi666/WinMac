@@ -7,6 +7,28 @@ writing, so on any other build it is not placed and the run is unchanged.
 
 中文简介：在上游 WinMac 基础上加了几个可选开关，都默认关闭：Series X 也能用 MetalFX 插帧、内部分辨率按任意比例设、单项画质覆盖、Series S 贴图预算调高、第一人称、鼠标直控视角、键盘开车、空手左键出拳、自定义键位。还有一个一键启动脚本 `tools/macos/play-tuned.sh`。
 
+## Install
+
+Setup is upstream WinMac's (see [README.md](README.md#requirements) for what to have first: Apple's Game Porting
+Toolkit `.dmg` in `~/Downloads`, Rosetta, Homebrew, `mingw-w64`, about 15 GB of disk), on this fork's branch:
+
+```bash
+git clone -b mac-tuning https://github.com/caonimamaipi666/WinMac.git
+cd WinMac
+./setup.sh          # about an hour the first time
+```
+
+Set `game_dir` in `winmac.toml` to your own copy of the game (build 1.0.2.1), then:
+
+```bash
+WM_GAME_EXE="/path/to/game_scarlett_master.exe" tools/macos/play-tuned.sh
+```
+
+The first start compiles every shader (10 minutes or more, slow); quit when the counter reaches 0 and start again.
+About 24 GB of memory is needed with the defaults; 16 GB machines will likely run out.
+
+中文：`git clone -b mac-tuning` 克隆本分支，跑 `./setup.sh`，在 `winmac.toml` 里填游戏目录，再用上面的 `play-tuned.sh` 启动。第一次启动要编译着色器，等计数到 0 后重开一次。
+
 ## Switches
 
 | Switch | What it does |
