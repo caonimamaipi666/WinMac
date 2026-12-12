@@ -22,6 +22,9 @@ writing, so on any other build it is not placed and the run is unchanged.
 | `WINMAC_KEYBOARD_DRIVING=1` | In the driver's seat of a car, boat or bike, W / S are gas / brake and the left mouse button is RB. Aircraft are unchanged. |
 | `WINMAC_LMB_MELEE=1` | On foot and unarmed, the left mouse button also presses X (melee). |
 
+For the full Chinese report (per-minute figures, stutter counts, memory, comparison with larp-mac) see
+[docs/mac-tuning-report.md](docs/mac-tuning-report.md).
+
 ## One-command launch
 
 ```bash
