@@ -40,6 +40,9 @@ export WINMAC_CROWD_DENSITY="$WM_CROWD"
 export WINMAC_TRAFFIC_DENSITY="$WM_TRAFFIC"
 export WINMAC_DRAW_SCALE="$WM_DRAW_SCALE"
 export WINMAC_METAL_PRESENT_FILTER=metalfx
+# Key bindings over the PC layout, e.g. "X=Space/C,MOVE_UP=Up" (docs: crates/winmac-hle/src/modules/gameinput_binds.rs).
+export WINMAC_KEYMAP=pc
+[ -n "${WM_KEYBINDS:-}" ] && export WINMAC_KEYBINDS="$WM_KEYBINDS"
 export WINMAC_METALFX_SHARPNESS="$WM_SHARPNESS"
 export WINMAC_FIRST_PERSON="$WM_FIRST_PERSON"
 export WINMAC_KEYBOARD_DRIVING="$WM_KEYBOARD_DRIVING"

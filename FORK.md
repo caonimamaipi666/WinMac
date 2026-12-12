@@ -5,7 +5,7 @@ Apple M5 Pro (16-core GPU, 24 GB). Every switch is **off unless you set it**, so
 upstream. All of them target game build 1.0.2.1 only. Each hook compares the bytes of the code it patches before
 writing, so on any other build it is not placed and the run is unchanged.
 
-中文简介：在上游 WinMac 基础上加了几个可选开关，都默认关闭：Series X 也能用 MetalFX 插帧、内部分辨率按任意比例设、单项画质覆盖、Series S 贴图预算调高、第一人称、鼠标直控视角、键盘开车、空手左键出拳。还有一个一键启动脚本 `tools/macos/play-tuned.sh`。
+中文简介：在上游 WinMac 基础上加了几个可选开关，都默认关闭：Series X 也能用 MetalFX 插帧、内部分辨率按任意比例设、单项画质覆盖、Series S 贴图预算调高、第一人称、鼠标直控视角、键盘开车、空手左键出拳、自定义键位。还有一个一键启动脚本 `tools/macos/play-tuned.sh`。
 
 ## Switches
 
@@ -21,6 +21,7 @@ writing, so on any other build it is not placed and the run is unchanged.
 | `WINMAC_MOUSE_CAMERA=direct` | Adds mouse motion straight to the title's look input instead of emulating the right stick. Needed in first person, where the stick does not reach the camera. The mouse goes back to the stick while the weapon or radio wheel is open. Sensitivity: `WINMAC_MOUSE_CAMERA_SENS` (radians per point, default 0.0025). |
 | `WINMAC_KEYBOARD_DRIVING=1` | In the driver's seat of a car, boat or bike, W / S are gas / brake and the left mouse button is RB. Aircraft are unchanged. |
 | `WINMAC_LMB_MELEE=1` | On foot and unarmed, the left mouse button also presses X (melee). |
+| `WINMAC_KEYBINDS=<ACTION>=<key>/<key>,...` | Rebinds the PC layout (`WINMAC_KEYMAP=pc`): any pad button, trigger, stick direction, walk, or the first-person switch, to keys or mouse buttons. A listed action loses its default keys; `R3=` unbinds. Example: `X=Space/C,MOVE_UP=Up,FIRST_PERSON=F8`. Actions and key names: `crates/winmac-hle/src/modules/gameinput_binds.rs`. Keyboard driving follows `MOVE_UP` / `MOVE_DOWN`. |
 
 For the full Chinese report (per-minute figures, stutter counts, memory, comparison with larp-mac) see
 [docs/mac-tuning-report.md](docs/mac-tuning-report.md).

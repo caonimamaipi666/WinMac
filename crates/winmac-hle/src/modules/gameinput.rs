@@ -29,6 +29,9 @@ mod mac;
 #[cfg(any(windows, test))]
 #[path = "gameinput_controls.rs"]
 pub(crate) mod controls;
+// Local change: `WINMAC_KEYBINDS` rebinds the PC layout.
+#[path = "gameinput_binds.rs"]
+mod binds;
 // macOS port: `WINMAC_KEYS=menu:<key>`, presses at the start screens by state.
 #[cfg(any(windows, test))]
 #[path = "gameinput_menu.rs"]
@@ -77,7 +80,7 @@ fn menu_input(pads: [Option<PadState>; PADS], keys: Vec<KeyState>) -> ([Option<P
     // Local port from larp: F7 switches the first-person view (`crate::firstperson`), menu open or not.
     {
         static F7_HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-        let f7 = keys.iter().any(|k| k.virtual_key == 0x76);
+        let f7 = binds::current().first_person_held(&keys);
         if f7 && !F7_HELD.swap(true, std::sync::atomic::Ordering::Relaxed) {
             crate::firstperson::toggle();
         } else if !f7 {
@@ -197,28 +200,7 @@ const FALLBACK_BUTTONS: [(u8, u32); 14] = [
 /// LB (weapon wheel), Q / E = RB (cover / interact), Left Ctrl / C = L3 (crouch / horn), Z / middle button = R3 (look
 /// behind), V = View (camera), Esc / P = Menu (pause), arrows = D-pad, left button = RT, right button = LT; I/J/K/L
 /// still swing the camera. Scripted keys (`WINMAC_KEYS`) keep the table above, so run scripts mean what they did.
-const PC_BUTTONS: [(u8, u32); 20] = [
-    (0x1B, MENU),           // Esc -> Pause
-    (b'P', MENU),           // P -> Pause
-    (b'V', VIEW),           // V -> Camera view
-    (0xA0, A),              // Left Shift -> Sprint / Confirm
-    (0xA1, A),              // Right Shift -> Sprint / Confirm
-    (0x0D, A),              // Enter -> Confirm
-    (b'R', B),              // R -> Reload / Cancel
-    (0x08, B),              // Backspace -> Cancel
-    (0x20, X),              // Space -> Jump / Handbrake
-    (b'F', Y),              // F -> Enter / Exit vehicle
-    (0x09, LEFT_SHOULDER),  // Tab -> Weapon wheel / LB
-    (b'Q', RIGHT_SHOULDER), // Q -> Cover / RB
-    (b'E', RIGHT_SHOULDER), // E -> Interact / RB
-    (0xA2, LEFT_STICK),     // Left Ctrl -> Crouch / Horn (L3)
-    (b'C', LEFT_STICK),     // C -> Crouch (L3)
-    (b'Z', RIGHT_STICK),    // Z -> Look behind (R3)
-    (0x26, UP),             // Arrows -> D-Pad
-    (0x28, DOWN),
-    (0x25, LEFT),
-    (0x27, RIGHT),
-];
+// Local change: the table that stood here is `binds::ACTIONS`' defaults now.
 
 fn pc_keymap_enabled() -> bool {
     static PC: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -363,19 +345,9 @@ fn fallback_with(keys: &[KeyState], pc: bool) -> PadState {
         }
     };
     if pc {
-        let walk_scale = if on(0xA4) != 0.0 { 0.42 } else { 1.0 }; // Left Alt -> walk
-        PadState {
-            buttons: PC_BUTTONS
-                .iter()
-                .filter(|(vk, _)| on(*vk) != 0.0)
-                .fold(0, |all, (_, bit)| all | bit),
-            left_trigger: 0.0,
-            right_trigger: 0.0,
-            left_x: (on(b'D') - on(b'A')) * walk_scale,
-            left_y: (on(b'W') - on(b'S')) * walk_scale,
-            right_x: on(b'L') - on(b'J'),
-            right_y: on(b'I') - on(b'K'),
-        }
+        // Local change: the PC layout comes from `binds` (its defaults are `PC_BUTTONS` and the sticks'
+        // keys), so `WINMAC_KEYBINDS` can move any of them.
+        binds::current().keyboard(keys)
     } else {
         PadState {
             buttons: FALLBACK_BUTTONS
@@ -406,15 +378,15 @@ fn kbm_with_seat(kb: PadState, mouse: PadState, keys: &[KeyState]) -> PadState {
     if !driving && !melee {
         return merge_pad(kb, mouse);
     }
-    let held = |vk: u8| keys.iter().any(|k| k.virtual_key == vk);
     let lmb = mouse.right_trigger > 0.5;
     let seat = vehicle::seat();
     if driving && seat == vehicle::Seat::Driver {
         // W / S: gas / brake, not the stick; the mouse's buttons: LMB is RB, RMB nothing.
         let mut kb = kb;
         kb.left_y = 0.0;
-        kb.right_trigger = kb.right_trigger.max(f32::from(u8::from(held(b'W'))));
-        kb.left_trigger = kb.left_trigger.max(f32::from(u8::from(held(b'S'))));
+        let binds = binds::current();
+        kb.right_trigger = kb.right_trigger.max(f32::from(u8::from(binds.key_held(binds::Act::MoveUp, keys))));
+        kb.left_trigger = kb.left_trigger.max(f32::from(u8::from(binds.key_held(binds::Act::MoveDown, keys))));
         let mut mouse = mouse;
         mouse.left_trigger = 0.0;
         mouse.right_trigger = 0.0;
@@ -1635,10 +1607,6 @@ mod host {
 
     /// The triggers `(right, left)` of a poll's buttons: the left button (bit 0) is RT, the right button (bit 1)
     /// LT, each a full press.
-    fn mouse_triggers(m: &winmac_gpu::MetalMouse) -> (f32, f32) {
-        (f32::from(u8::from(m.buttons & 1 != 0)), f32::from(u8::from(m.buttons & 2 != 0)))
-    }
-
     #[derive(Default)]
     struct MousePad {
         locked: bool,
@@ -1757,19 +1725,13 @@ mod host {
                 } else {
                     self.step_velocity(f64::from(m.dx), f64::from(m.dy))
                 };
-                let mut btns = scroll_pulse(m.scroll_y, &mut self.wheel, &mut self.last_wheel);
-                if m.buttons & 4 != 0 {
-                    btns |= RIGHT_STICK; // MMB -> R3 (look behind / zoom)
-                }
-                let (right_trigger, left_trigger) = mouse_triggers(&m);
-                return PadState {
-                    buttons: btns,
-                    right_trigger, // LMB -> RT
-                    left_trigger,  // RMB -> LT
-                    right_x,
-                    right_y,
-                    ..Default::default()
-                };
+                // Local change: the mouse's buttons go through `binds` (defaults: left RT, right LT,
+                // middle R3), merged with the wheel's shoulder pulses.
+                let mut pad = super::binds::current().mouse(m.buttons);
+                pad.buttons |= scroll_pulse(m.scroll_y, &mut self.wheel, &mut self.last_wheel);
+                pad.right_x = (pad.right_x + right_x).clamp(-1.0, 1.0);
+                pad.right_y = (pad.right_y + right_y).clamp(-1.0, 1.0);
+                return pad;
             }
             // mac: under the Metal backend the bridge is the mouse's only source (before its window's monitor
             // is in, nothing); the Win32 cursor below is for the D3D12 host.
@@ -1851,15 +1813,12 @@ mod host {
             };
 
             let (right_x, right_y) = self.step_velocity(f64::from(dx), f64::from(dy));
-            let right_trigger = if key_down(0x01) { 1.0 } else { 0.0 }; // VK_LBUTTON -> RT
-            let left_trigger = if key_down(0x02) { 1.0 } else { 0.0 }; // VK_RBUTTON -> LT
-            PadState {
-                left_trigger,
-                right_trigger,
-                right_x,
-                right_y,
-                ..Default::default()
-            }
+            // Local change: through `binds`, as the Metal bridge's buttons.
+            let buttons = u32::from(key_down(0x01)) | u32::from(key_down(0x02)) << 1;
+            let mut pad = super::binds::current().mouse(buttons);
+            pad.right_x = (pad.right_x + right_x).clamp(-1.0, 1.0);
+            pad.right_y = (pad.right_y + right_y).clamp(-1.0, 1.0);
+            pad
         }
     }
 
