@@ -43,6 +43,7 @@ About 24 GB of memory is needed with the defaults; 16 GB machines will likely ru
 | `WINMAC_MOUSE_CAMERA=direct` | Adds mouse motion straight to the title's look input instead of emulating the right stick. Needed in first person, where the stick does not reach the camera. The mouse goes back to the stick while the weapon or radio wheel is open. Sensitivity: `WINMAC_MOUSE_CAMERA_SENS` (radians per point, default 0.0025). |
 | `WINMAC_KEYBOARD_DRIVING=1` | In the driver's seat of a car, boat or bike, W / S are gas / brake and the left mouse button is RB. Aircraft are unchanged. |
 | `WINMAC_LMB_MELEE=1` | On foot and unarmed, the left mouse button also presses X (melee). |
+| `WINMAC_ESC_RELEASES_MOUSE=1` | Plain Esc also gives the cursor back (it still reaches the game and pauses); a click in the window captures again. Upstream frees it only with F8 or Option+Esc. On in `play-tuned.sh`. |
 | `WINMAC_KEYBINDS=<ACTION>=<key>/<key>,...` | Rebinds the PC layout (`WINMAC_KEYMAP=pc`): any pad button, trigger, stick direction, walk, or the first-person switch, to keys or mouse buttons. A listed action loses its default keys; `R3=` unbinds. Example: `X=Space/C,MOVE_UP=Up,FIRST_PERSON=F8`. Actions and key names: `crates/winmac-hle/src/modules/gameinput_binds.rs`. Keyboard driving follows `MOVE_UP` / `MOVE_DOWN`. |
 
 For the full Chinese report (per-minute figures, stutter counts, memory, comparison with larp-mac) see

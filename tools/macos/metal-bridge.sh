@@ -815,7 +815,14 @@ static void install_mouse_monitor_main(void)
         }
         if (type == NSEventTypeKeyDown) {
             unsigned short kc = event.keyCode;
-            if (kc == 53 && (event.modifierFlags & NSEventModifierFlagOption)) { // Option+Esc releases capture (plain Esc opens pause menu)
+            // Local change: `WINMAC_ESC_RELEASES_MOUSE=1` lets plain Esc give the cursor back too; the key still
+            // reaches the title (its pause menu). A click in the window captures again.
+            static int esc_releases = -1;
+            if (esc_releases < 0) {
+                const char *v = getenv("WINMAC_ESC_RELEASES_MOUSE");
+                esc_releases = v && *v && !env_off("WINMAC_ESC_RELEASES_MOUSE");
+            }
+            if (kc == 53 && (esc_releases || (event.modifierFlags & NSEventModifierFlagOption))) { // Option+Esc releases capture (plain Esc opens pause menu)
                 if (mouse_captured) set_mouse_captured_main(0);
             } else if (kc == 100) { // F8 toggles capture
                 if (mouse_captured) {
