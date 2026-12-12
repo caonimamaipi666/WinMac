@@ -68,6 +68,10 @@ About 12 minutes of play, logged every 5 s:
 | On foot | 16.5 | ~33 | 59 ms |
 | Driving | 14.0 | ~28–33 | 69 ms |
 
+A second session (about 24 minutes, two runs, after the first had compiled most pipelines) did better: real fps
+averaged 18.0 (median 16.9), about 36 shown with frame generation; on foot 19.4 average (about 39 shown), flying 17.9,
+driving 15.4. Long frames fell from 166 to 63 over twice the time.
+
 The run is GPU-bound. Most long frames came while driving through new areas, during pipeline compiles. The Metal
 memory wrapped is about 10 GB, and the process about 13–14 GB.
 
