@@ -490,6 +490,11 @@ pub fn run(
     // `WINMAC_CROWD_DENSITY`, `WINMAC_TRAFFIC_DENSITY`, `WINMAC_DRAW_SCALE`: nothing is placed with none set.
     crate::hooks::population(image.base());
     crate::hooks::draw_scale(image.base());
+    // Local port from larp: the first-person view (F7, WINMAC_FIRST_PERSON).
+    crate::hooks::first_person(image.base());
+    crate::hooks::mouse_camera(image.base());
+    crate::hooks::frame_settings(image.base());
+    crate::hooks::upscaler(image.base());
     winmac_loader::report_crashes();
     winmac_loader::log_crashes_to(temp.with_file_name("crashes.log"));
     winmac_hle::runtime::use_console_timers();

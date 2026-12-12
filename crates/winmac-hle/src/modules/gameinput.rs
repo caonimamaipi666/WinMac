@@ -74,6 +74,16 @@ impl PadState {
 /// Menu buttons pressed together show and hide the menu too.
 fn menu_input(pads: [Option<PadState>; PADS], keys: Vec<KeyState>) -> ([Option<PadState>; PADS], Vec<KeyState>, bool) {
     use crate::settings as menu;
+    // Local port from larp: F7 switches the first-person view (`crate::firstperson`), menu open or not.
+    {
+        static F7_HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        let f7 = keys.iter().any(|k| k.virtual_key == 0x76);
+        if f7 && !F7_HELD.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            crate::firstperson::toggle();
+        } else if !f7 {
+            F7_HELD.store(false, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
     // Virtual keys: F10, the arrows, Enter, Escape, Tab, Page Up, Page Down.
     const KEYS: [(u8, u32); 10] = [
         (0x79, menu::TOGGLE),
@@ -385,6 +395,39 @@ fn fallback_with(keys: &[KeyState], pc: bool) -> PadState {
 /// The stand-in pad of the old table (scripted keys, the diagnostics build's merges, tests).
 fn fallback(keys: &[KeyState]) -> PadState {
     fallback_with(keys, false)
+}
+
+/// Local port from larp: the keyboard-and-mouse extras that depend on where the player is
+/// (`crate::vehicle`): keyboard driving and the left button's melee. `kb` is the keyboard's stand-in pad
+/// alone, `mouse` the mouse's; the merged pad comes back.
+fn kbm_with_seat(kb: PadState, mouse: PadState, keys: &[KeyState]) -> PadState {
+    use crate::vehicle;
+    let (driving, melee) = (vehicle::keyboard_driving(), vehicle::lmb_melee());
+    if !driving && !melee {
+        return merge_pad(kb, mouse);
+    }
+    let held = |vk: u8| keys.iter().any(|k| k.virtual_key == vk);
+    let lmb = mouse.right_trigger > 0.5;
+    let seat = vehicle::seat();
+    if driving && seat == vehicle::Seat::Driver {
+        // W / S: gas / brake, not the stick; the mouse's buttons: LMB is RB, RMB nothing.
+        let mut kb = kb;
+        kb.left_y = 0.0;
+        kb.right_trigger = kb.right_trigger.max(f32::from(u8::from(held(b'W'))));
+        kb.left_trigger = kb.left_trigger.max(f32::from(u8::from(held(b'S'))));
+        let mut mouse = mouse;
+        mouse.left_trigger = 0.0;
+        mouse.right_trigger = 0.0;
+        if lmb {
+            mouse.buttons |= RIGHT_SHOULDER;
+        }
+        return merge_pad(kb, mouse);
+    }
+    let mut pad = merge_pad(kb, mouse);
+    if melee && lmb && seat == vehicle::Seat::None && vehicle::is_unarmed() == Some(true) {
+        pad.buttons |= X;
+    }
+    pad
 }
 
 /// Combines `extra` (from mouse look or `WINMAC_KEYS`) onto `base`.
@@ -798,7 +841,7 @@ impl State {
             self.update(devices, slot, pad.map(Value::Pad), now, &mut events);
         }
         let fallback = (!any_pad).then(|| {
-            let base = merge_pad(self.keyboard_pad(&keys, script_keys, now), mouse);
+            let base = kbm_with_seat(self.keyboard_pad(&keys, script_keys, now), mouse, &keys);
             #[cfg(any(test, feature = "diagnostics"))]
             if !scripted.is_empty() {
                 return merge_pad(base, fallback(scripted));
@@ -835,7 +878,7 @@ impl State {
             let _ = self.mac.latch(slot, None, now);
             self.update(devices, slot, None, now, &mut events);
         }
-        let base = merge_pad(self.keyboard_pad(&keys, script_keys, now), mouse);
+        let base = kbm_with_seat(self.keyboard_pad(&keys, script_keys, now), mouse, &keys);
         #[cfg(any(test, feature = "diagnostics"))]
         let base = if scripted.is_empty() {
             base
@@ -1700,12 +1743,20 @@ mod host {
                     tracing::info!(captured = m.captured, "mouse look: cursor capture");
                 }
                 if !m.captured {
+                    crate::mousecam::feed(false, 0.0, 0.0);
                     self.wheel = 0;
                     self.last_wheel = 0;
                     self.reset_velocity();
                     return PadState::default();
                 }
-                let (right_x, right_y) = self.step_velocity(m.dx, m.dy);
+                // Local port from larp: with the direct camera (`crate::mousecam`) the motion goes to the
+                // title's look input, and the right stick stays at rest.
+                let (right_x, right_y) = if crate::mousecam::feed(true, f64::from(m.dx), f64::from(m.dy)) {
+                    self.reset_velocity();
+                    (0.0, 0.0)
+                } else {
+                    self.step_velocity(f64::from(m.dx), f64::from(m.dy))
+                };
                 let mut btns = scroll_pulse(m.scroll_y, &mut self.wheel, &mut self.last_wheel);
                 if m.buttons & 4 != 0 {
                     btns |= RIGHT_STICK; // MMB -> R3 (look behind / zoom)

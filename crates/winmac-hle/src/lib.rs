@@ -13,7 +13,10 @@
 
 mod host;
 pub mod modules;
+pub mod firstperson;
+pub mod mousecam;
 pub mod population;
+pub mod vehicle;
 mod registry;
 pub mod runtime;
 pub mod settings;

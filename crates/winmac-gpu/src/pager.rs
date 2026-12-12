@@ -217,7 +217,10 @@ fn lower_budget() {
     let t = title();
     // SAFETY: the title's pool budget, eight bytes in its mapped image.
     let own = unsafe { (t.budget as *const u64).read_volatile() };
-    if own == 0 || asked >= own {
+    // Local change: `WINMAC_STREAM_BUDGET_RAISE=1` also lets the asked budget be above the title's
+    // (the arena's window, four times the title's pool, has room for it).
+    let raise = std::env::var("WINMAC_STREAM_BUDGET_RAISE").is_ok_and(|v| v == "1");
+    if own == 0 || asked == own || (asked > own && !raise) {
         tracing::warn!(
             asked_mb = asked >> 20,
             title_mb = own >> 20,
@@ -236,8 +239,9 @@ fn lower_budget() {
     unsafe { (t.budget as *mut u64).write_volatile(asked) };
     BUDGET_FROM.store(BUDGET_ASKED, Relaxed);
     tracing::info!(
-        "streamed memory: the title's pool budget lowered from {} MB to {} MB (WINMAC_STREAM_BUDGET), its category \
+        "streamed memory: the title's pool budget {} from {} MB to {} MB (WINMAC_STREAM_BUDGET), its category \
          budgets in the same ratio",
+        if asked > own { "raised" } else { "lowered" },
         own >> 20,
         asked >> 20
     );

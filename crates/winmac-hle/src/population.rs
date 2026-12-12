@@ -24,7 +24,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 const MAX_DENSITY_SCALE: f32 = 1.5;
-const DRAW_SCALE_RANGE: (f32, f32) = (0.2, 1.5);
+const DRAW_SCALE_RANGE: (f32, f32) = (0.2, 4.0); // local change: was 1.5
 
 struct HookTargets {
     crowd_active: &'static AtomicU32,

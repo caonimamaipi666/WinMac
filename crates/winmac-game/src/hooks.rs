@@ -43,6 +43,18 @@ pub struct Hooks {
     /// Where the title's start-up stores its world detail distance scale, which the draw
     /// distance option holds (`winmac_hle::population`).
     pub detail_scale: Option<ScaleStore>,
+    /// Local port from larp (GPL-3): the title's camera selector and where its view mode is, for the
+    /// first-person view no control of the title reaches (`winmac_hle::firstperson`).
+    pub first_person: Option<FirstPerson>,
+}
+
+/// The camera selector (detoured at its entry), the accessor that returns the object holding the view
+/// mode, and the mode's offset in that object.
+#[derive(Debug, Clone, Copy)]
+pub struct FirstPerson {
+    pub select: Function,
+    pub view_state: usize,
+    pub view_mode_at: usize,
 }
 
 /// The title's density getters. Each returns a `f32` multiplier in `xmm0`; a detour runs the
@@ -112,6 +124,12 @@ const HOOKS: Hooks = Hooks {
             0x36, 0x08,
         ],
         displacement: 17,
+    }),
+    // push r15; push r14; push rsi; push rdi; push rbx (from larp's table for the same build).
+    first_person: Some(FirstPerson {
+        select: Function { rva: 0x83_17A0, entry: &[0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x53], rip_relative: &[] },
+        view_state: 0x507_3C20,
+        view_mode_at: 0x98,
     }),
 };
 
