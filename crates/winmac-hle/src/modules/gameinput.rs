@@ -402,6 +402,29 @@ fn kbm_with_seat(kb: PadState, mouse: PadState, keys: &[KeyState]) -> PadState {
     pad
 }
 
+/// Local change: with `WINMAC_INPUT_WATCH`, a line whenever the keyboard's stand-in pad changes its buttons or
+/// triggers as the title will read them, to tell a key that never became a button from a button the title ignored.
+fn watch_pad_buttons(pad: Option<PadState>) {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static LAST: AtomicU32 = AtomicU32::new(0);
+    if !*ON.get_or_init(|| std::env::var("WINMAC_INPUT_WATCH").is_ok_and(|v| !matches!(v.trim(), "" | "0" | "off"))) {
+        return;
+    }
+    let pad = pad.unwrap_or_default();
+    let now = pad.buttons & 0xFFFF | u32::from(pad.left_trigger > 0.5) << 16 | u32::from(pad.right_trigger > 0.5) << 17;
+    if LAST.swap(now, Ordering::Relaxed) == now {
+        return;
+    }
+    const NAMES: [(u32, &str); 18] = [
+        (MENU, "Menu"), (VIEW, "View"), (A, "A"), (B, "B"), (X, "X"), (Y, "Y"), (UP, "Up"), (DOWN, "Down"),
+        (LEFT, "Left"), (RIGHT, "Right"), (LEFT_SHOULDER, "LB"), (RIGHT_SHOULDER, "RB"), (LEFT_STICK, "L3"),
+        (RIGHT_STICK, "R3"), (0x4000, "?"), (0x8000, "?"), (1 << 16, "LT"), (1 << 17, "RT"),
+    ];
+    let names: Vec<&str> = NAMES.iter().filter(|(bit, _)| now & bit != 0).map(|(_, n)| *n).collect();
+    tracing::info!(buttons = %names.join("+"), "input watch: stand-in pad as the title reads it");
+}
+
 /// Combines `extra` (from mouse look or `WINMAC_KEYS`) onto `base`.
 fn merge_pad(base: PadState, extra: PadState) -> PadState {
     PadState {
@@ -821,6 +844,7 @@ impl State {
             base
         });
         let fallback = self.mac.latch(FALLBACK, fallback, now);
+        watch_pad_buttons(fallback);
         self.update(
             devices,
             FALLBACK,
@@ -2807,8 +2831,8 @@ mod tests {
 
     #[test]
     fn pc_keymap_mouse_deadzone_and_steer_ramp() {
-        // PC keymap: LShift=A (sprint), Space=X (jump/handbrake), F=Y (vehicle),
-        // R=B (reload), Tab=LB (wheel), Q=RB (cover), LCtrl=L3 (crouch), Esc=Menu, LAlt=walk.
+        // PC keymap (local change: this title's layout): LShift=L3 (sprint), Space=A (jump), F=Y (vehicle),
+        // R=X (reload), Tab=LB (wheel), Q=RB (cover), LCtrl=B (crouch), Esc=Menu, LAlt=walk.
         let pc = fallback_with(
             &[key(b'W'), key(0xA4), key(0xA0), key(0x20), key(b'F'), key(b'R'), key(0x09), key(b'Q'), key(0xA2), key(0x1B)],
             true,
@@ -2847,10 +2871,10 @@ mod tests {
     fn pc_keymap_leaves_scripted_keys_on_the_old_table() {
         let (hub, _host) = fake();
         let mut state = hub.state();
-        // Tab and C held by the host: LB and crouch (L3) in the PC layout; scripted Tab is View, scripted C the
-        // right trigger, as run scripts have them.
+        // Tab and C held by the host: LB and crouch (B, this title's layout) in the PC layout; scripted Tab is
+        // View, scripted C the right trigger, as run scripts have them.
         let host_only = state.keyboard_pad_as(&[key(0x09), key(b'C')], &[], 1, true);
-        assert_eq!(host_only.buttons, LEFT_SHOULDER | LEFT_STICK);
+        assert_eq!(host_only.buttons, LEFT_SHOULDER | B);
         assert_eq!(host_only.right_trigger, 0.0);
         let scripted = state.keyboard_pad_as(&[key(0x09), key(b'C')], &[0x09, b'C'], 2, true);
         assert_eq!(scripted.buttons, VIEW);

@@ -44,6 +44,7 @@ About 24 GB of memory is needed with the defaults; 16 GB machines will likely ru
 | `WINMAC_KEYBOARD_DRIVING=1` | In the driver's seat of a car, boat or bike, W / S are gas / brake and the left mouse button is RB. Aircraft are unchanged. |
 | `WINMAC_LMB_MELEE=1` | On foot and unarmed, the left mouse button also presses X (melee). |
 | `WINMAC_ESC_RELEASES_MOUSE=1` | Plain Esc also gives the cursor back (it still reaches the game and pauses); a click in the window captures again. Upstream frees it only with F8 or Option+Esc. On in `play-tuned.sh`. |
+| PC layout defaults | Changed to where this game has its actions: **Space / Enter = A (jump)**, **R = X (reload)**, **Shift = L3 (sprint)**, **Left Ctrl / C / Backspace = B (crouch, back)**. Upstream had Shift = A, Space = X, R = B, which jumped on Shift and crouched on R. The rest is upstream's (docs/macos.md). |
 | `WINMAC_KEYBINDS=<ACTION>=<key>/<key>,...` | Rebinds the PC layout (`WINMAC_KEYMAP=pc`): any pad button, trigger, stick direction, walk, or the first-person switch, to keys or mouse buttons. A listed action loses its default keys; `R3=` unbinds. Example: `X=Space/C,MOVE_UP=Up,FIRST_PERSON=F8`. Actions and key names: `crates/winmac-hle/src/modules/gameinput_binds.rs`. Keyboard driving follows `MOVE_UP` / `MOVE_DOWN`. |
 
 For the full Chinese report (per-minute figures, stutter counts, memory, comparison with larp-mac) see

@@ -2,7 +2,9 @@
 //!
 //! `WINMAC_KEYBINDS="X=Space/C,Y=F,MOVE_UP=Up"`: each entry names an action and the keys (or mouse buttons)
 //! that press it, separated by `/`. A listed action loses its default keys; an empty list (`R3=`) unbinds it.
-//! Actions not listed keep their defaults, which are the PC layout of `WINMAC_KEYMAP=pc` (docs/macos.md).
+//! Actions not listed keep their defaults: the PC layout of `WINMAC_KEYMAP=pc` (docs/macos.md), except that
+//! Space / Enter = A (jump), R = X (reload), Shift = L3 (sprint), Left Ctrl / C / Backspace = B (crouch, back),
+//! which is where this title has those actions (upstream's table had Shift = A, Space = X, R = B).
 //! Names are case-insensitive. Entries that do not parse are logged and left out.
 
 use super::{
@@ -35,15 +37,16 @@ pub(super) const MOUSE_MIDDLE: u8 = 0x04;
 
 /// Every action: its name in `WINMAC_KEYBINDS`, what it does, its default keys.
 const ACTIONS: [(&str, Act, &[u8]); 25] = [
-    ("A", Act::Button(A), &[0xA0, 0xA1, 0x0D]),
-    ("B", Act::Button(B), &[b'R', 0x08]),
-    ("X", Act::Button(X), &[0x20]),
+    // This title's pad layout (checked in game, 12 Dec): A jumps, B crouches, X reloads, L3 sprints.
+    ("A", Act::Button(A), &[0x20, 0x0D]),
+    ("B", Act::Button(B), &[0xA2, b'C', 0x08]),
+    ("X", Act::Button(X), &[b'R']),
     ("Y", Act::Button(Y), &[b'F']),
     ("LB", Act::Button(LEFT_SHOULDER), &[0x09]),
     ("RB", Act::Button(RIGHT_SHOULDER), &[b'Q', b'E']),
     ("LT", Act::LeftTrigger, &[MOUSE_RIGHT]),
     ("RT", Act::RightTrigger, &[MOUSE_LEFT]),
-    ("L3", Act::Button(LEFT_STICK), &[0xA2, b'C']),
+    ("L3", Act::Button(LEFT_STICK), &[0xA0, 0xA1]),
     ("R3", Act::Button(RIGHT_STICK), &[b'Z', MOUSE_MIDDLE]),
     ("VIEW", Act::Button(VIEW), &[b'V']),
     ("MENU", Act::Button(MENU), &[0x1B, b'P']),
@@ -259,8 +262,8 @@ mod tests {
     #[test]
     fn defaults_are_the_pc_layout() {
         let b = Binds::parse("");
-        let pad = b.keyboard(&[key(b'W'), key(0xA4), key(0x20), key(b'F')]);
-        assert_eq!(pad.buttons, X | Y);
+        let pad = b.keyboard(&[key(b'W'), key(0xA4), key(0x20), key(b'F'), key(b'R'), key(0xA0), key(b'C')]);
+        assert_eq!(pad.buttons, A | Y | X | LEFT_STICK | B);
         assert!((pad.left_y - 0.42).abs() < 1e-5);
         let m = b.mouse(1 | 4);
         assert_eq!((m.right_trigger, m.left_trigger, m.buttons), (1.0, 0.0, RIGHT_STICK));
@@ -270,7 +273,7 @@ mod tests {
     #[test]
     fn a_listed_action_loses_its_defaults() {
         let b = Binds::parse("x = c / Space , move_up=Up, LT=MouseL, RT=, first_person=F8, nope=Q, Y=NotAKey");
-        assert_eq!(b.keyboard(&[key(b'C')]).buttons, X | LEFT_STICK);
+        assert_eq!(b.keyboard(&[key(b'C')]).buttons, X | B);
         assert_eq!(b.keyboard(&[key(0x26)]).left_y, 1.0);
         assert_eq!(b.keyboard(&[key(b'W')]).left_y, 0.0);
         let m = b.mouse(1);
